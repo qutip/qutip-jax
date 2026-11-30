@@ -1,0 +1,130 @@
+# Runs the full test suite on the self-hosted GPU runner.
+name: GPU tests
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+  schedule:
+    - cron: "0 12 * * 0"  # Every Sunday at noon UTC, same as weekly.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gpu:
+    name: GPU (GH200), python-3.13
+    if: >-
+      github.repository == 'qutip/qutip-jax'
+      && (
+        github.event_name != 'pull_request'
+        || (
+          !github.event.pull_request.draft
+          && (
+            (
+              github.event.pull_request.head.repo.full_name == github.repository
+              && github.event.action != 'labeled'
+            )
+            || (
+              github.event.action == 'labeled'
+              && github.event.label.name == 'run-gpu-tests'
+            )
+          )
+        )
+      )
+    runs-on: [self-hosted, linux, arm64, gpu]
+    # A newer push to the same PR replaces its queued or running job; runs on
+    # master are never cancelled.  Defined on the job (not the workflow) so
+    # that skipped runs, e.g. from adding an unrelated label, cancel nothing.
+    concurrency:
+      group: gpu-tests-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        # Explicit `shell: bash` enables `-eo pipefail`, so `| tee` does not
+        # hide failures.
+        shell: bash
+    env:
+      # Allocate GPU memory on demand instead of grabbing 75% up front.
+      XLA_PYTHON_CLIENT_PREALLOCATE: "false"
+
+    steps:
+      - name: Prepare log directory
+        run: |
+          LOG_DIR="$RUNNER_TEMP/gpu-test-logs"
+          mkdir -p "$LOG_DIR"
+          echo "LOG_DIR=$LOG_DIR" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v7
+        with:
+          # For `labeled` events this is the PR merge commit at labelling time.
+          persist-credentials: false
+
+      - name: Check GPU driver
+        run: nvidia-smi 2>&1 | tee "$LOG_DIR/gpu-driver.log"
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      # The runner is persistent, so install into a fresh virtualenv under
+      # $RUNNER_TEMP (emptied by the runner after each job) to avoid leaking
+      # packages between runs.
+      - name: Create clean virtualenv
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+
+      - name: Install QuTiP from GitHub
+        run: |
+          (
+            python -m pip install --upgrade pip
+            python -m pip install git+https://github.com/qutip/qutip.git@master
+            python -c 'import qutip; qutip.about()'
+          ) 2>&1 | tee "$LOG_DIR/install-qutip.log"
+
+      - name: Install JAX with CUDA, qutip-jax and dependencies
+        run: |
+          (
+            python -m pip install "jax[cuda12]"
+            python -m pip install -e .[full]
+            python -m pip install matplotlib
+          ) 2>&1 | tee "$LOG_DIR/install-qutip-jax.log"
+
+      - name: Package information
+        run: |
+          (
+            python -m pip list
+            python -c 'import qutip_jax; print("qutip-jax:", qutip_jax.__version__)'
+          ) 2>&1 | tee "$LOG_DIR/packages.log"
+
+      - name: Check JAX sees the GPU
+        run: |
+          python - <<'EOF' 2>&1 | tee "$LOG_DIR/jax-devices.log"
+          import jax
+          print("JAX:", jax.__version__)
+          print("Default backend:", jax.default_backend())
+          print("Devices:", jax.devices())
+          assert jax.default_backend() == "gpu", "JAX is not using the GPU"
+          EOF
+
+      - name: Run tests
+        timeout-minutes: 60
+        run: |
+          python -m pytest \
+            --durations=0 --durations-min=1.0 \
+            --verbosity=1 --color=yes \
+            --junitxml="$LOG_DIR/junit.xml" \
+            2>&1 | tee "$LOG_DIR/pytest.log"
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: gpu-test-logs-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.LOG_DIR }}
+          if-no-files-found: warn
