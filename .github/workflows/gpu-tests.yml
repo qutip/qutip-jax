@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   gpu:
-    name: GPU (GH200), python-3.13
+    name: GPU, python-3.13
     if: >-
       github.repository == 'qutip/qutip-jax'
       && (
