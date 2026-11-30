@@ -42,6 +42,13 @@ jobs:
       - name: Check GPU driver
         run: nvidia-smi 2>&1 | tee "$LOG_DIR/gpu-driver.log"
 
+      - name: Check runner tool cache location
+        run: |
+          if [ "$RUNNER_TOOL_CACHE" != /opt/hostedtoolcache ]; then
+            echo "::error::RUNNER_TOOL_CACHE is '$RUNNER_TOOL_CACHE', expected /opt/hostedtoolcache. Set AGENT_TOOLSDIRECTORY=/opt/hostedtoolcache in the runner's .env file and restart the runner."
+            exit 1
+          fi
+
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
