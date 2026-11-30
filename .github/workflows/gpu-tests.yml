@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - master
+      - gpu_tests  # for trying out changes to this workflow
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, labeled]
   schedule:
