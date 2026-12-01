@@ -1,7 +1,8 @@
+import jax
 import numpy as np
 import pytest
+
 import qutip as qt
-from qutip import einsum
 from qutip_jax import JaxArray, einsum_jax
 from qutip.testing import einsum_mixin
 
@@ -88,7 +89,7 @@ _oper_bra = _oper_ket.dag()
     ),
 ])
 def test_qobj_einsum(subscripts, operands, expected, out_dims):
-    res = einsum(subscripts, *operands, out_dims=out_dims)
+    res = qt.einsum(subscripts, *operands, out_dims=out_dims)
     if isinstance(expected, qt.Qobj):
         assert isinstance(res.data, JaxArray)
         assert res.dims == expected.dims
@@ -129,18 +130,16 @@ def test_qobj_einsum(subscripts, operands, expected, out_dims):
 ])
 def test_einsum_rejects_implicit_transpose(subscripts, operands):
     with pytest.raises(ValueError):
-        einsum(subscripts, *operands)
+        qt.einsum(subscripts, *operands)
 
 
 def test_qobj_einsum_jit_scalar():
-    import jax
-
     z = qt.sigmaz().to("jax")
 
     @jax.jit
     def calc(z_data):
         op = qt.Qobj(z_data, dims=[[2], [2]])
-        return einsum("ij,ji", op, op)
+        return qt.einsum("ij,ji", op, op)
 
     val = calc(z.data)
     np.testing.assert_allclose(val, 2.0, atol=1e-12)
