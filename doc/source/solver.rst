@@ -60,7 +60,7 @@ The following code demonstrates the evolution of :math:`10` trajectories with ``
     state = qutip.tensor(qutip.fock(2, 0, dtype="jax"), qutip.fock(N, 8, dtype="jax"))
     c_ops = [jnp.sqrt(0.1) * a]
     e_ops = [a.dag() * a, sm.dag() * sm]
-    result = qutip.mcsolve(H, state, tlist, c_ops, e_ops, ntraj=10, options={
+    result = qutip.mcsolve(H, state, tlist, c_ops, e_ops=e_ops, ntraj=10, options={
         "method": "diffrax"
     })
 
@@ -81,23 +81,23 @@ Note that the coefficient function of a time-dependent Hamiltonian needs to be j
 
 .. code-block::
 
-    from functools import partial
     import jax
 
-    @partial(jax.jit, static_argnames=("omega", ))
+    @jax.jit
     def H_1_coeff(t, omega):
         return 2.0 * jnp.pi * 0.25 * jnp.cos(2.0 * omega * t)
 
     H_0 = 2.0 * jnp.pi * a.dag() * a + 2.0 * jnp.pi * sm.dag() * sm
     H_1_op = sm * a.dag() + sm.dag() * a
     H = [H_0, [H_1_op, H_1_coeff]]
-    result = qutip.mcsolve(H, state, tlist, c_ops, e_ops, ntraj=10, options={
+    result = qutip.mcsolve(H, state, tlist, c_ops, e_ops=e_ops, ntraj=10, options={
         "method": "diffrax"
     }, args={
         "omega": 1.0 # arguments for the coefficient function are passed here
     })
 
-Alternatively, the ``JaxJitCoeff`` class can be utilized as demonstrated by the following snippet:
+The arguments of a function wrapped with ``jax.jit`` are traced by the solver, so they cannot be declared with ``static_argnames`` there.
+If an argument needs to be static, the ``JaxJitCoeff`` class can be utilized as demonstrated by the following snippet:
 
 .. code-block::
 
@@ -105,6 +105,6 @@ Alternatively, the ``JaxJitCoeff`` class can be utilized as demonstrated by the 
     H = [H_0, [H_1_op, JaxJitCoeff(lambda t, omega: 2.0 * jnp.pi * 0.25 * jnp.cos(2.0 * omega * t), args={
         "omega": 1.0 # arguments for the coefficient function are passed here
     }, static_argnames=("omega", ))]]
-    result = qutip.mcsolve(H, state, tlist, c_ops, e_ops, ntraj=10, options={
+    result = qutip.mcsolve(H, state, tlist, c_ops, e_ops=e_ops, ntraj=10, options={
         "method": "diffrax"
     })
