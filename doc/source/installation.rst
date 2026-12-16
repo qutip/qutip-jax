@@ -8,7 +8,7 @@ Qutip-Jax can be installed with pip:
 
 .. code-block:: bash
 
-    pip install qutip>=5.1.0 qutip-jax
+    pip install 'qutip>=5.4.0' qutip-jax
 
 However qutip-jax is currently being developed and a lot of feature are only available when installed from source:
 
