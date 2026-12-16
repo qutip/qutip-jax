@@ -125,9 +125,9 @@ def tidyup_jaxdia(matrix, tol, _=None):
     new_data = []
     for offset, data in zip(matrix.offsets, matrix.data):
         real = data.real
-        mask_r = real < tol
+        mask_r = abs(real) < tol
         imag = data.imag
-        mask_i = imag < tol
+        mask_i = abs(imag) < tol
         if jnp.all(mask_r) and jnp.all(mask_i):
             continue
         data = real.at[mask_r].set(0) + 1j * imag.at[mask_i].set(0)
