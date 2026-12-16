@@ -8,6 +8,7 @@ QuTiP JAX 0.2.0 (2026-12-XX)
 Requirements
 ------------
 
+- Require Python 3.12 or newer.
 - Require QuTiP 5.4.0 or newer.
 
 Features
