@@ -9,7 +9,6 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "qutip-jax"
 description = "JAX backend for QuTiP"
-requires-python = ">=3.12"
 readme = "README.md"
 keywords = ["quantum", "physics", "dynamics", "gpu", "linear-algebra"]
 license = { file = "LICENSE.txt" }
@@ -31,7 +30,7 @@ classifiers = [
     "Operating System :: Microsoft :: Windows",
 ]
 dependencies = [
-    "qutip>=5.4.0",
+    "qutip>=5.1.0",
     "jax",
     "diffrax",
     "equinox",
