@@ -43,6 +43,10 @@ def test_tidyup():
     assert data.num_diags == 2
     assert tidyup_jaxdia(data, 1e-5).num_diags == 1
 
+@pytest.mark.parametrize("op", [qutip.sigmaz, qutip.sigmay])
+def test_tidyup_keeps_negative_values(op):
+    expected = op().full()
+    np.testing.assert_allclose(op(dtype="jaxdia").tidyup().full(), expected)
 
 def test_clean():
     data = clean_dia(JaxDia((jnp.ones((2, 3)), (0, -1)), shape=(3, 3)))
