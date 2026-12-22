@@ -1,4 +1,3 @@
-
 name: GPU tests
 
 on:
@@ -39,6 +38,53 @@ jobs:
       MKL_NUM_THREADS: "1"
 
     steps:
+      - name: Inspect provisioning prerequisites
+        shell: bash
+        run: |
+          echo "=== Account permissions ==="
+          id
+          sudo -n -l 2>&1 || true
+
+          echo "=== System directories ==="
+          ls -ld /opt /usr/local /usr/local/bin
+          ls -la /opt
+
+          echo "=== System Python ==="
+          command -v python3 || true
+          python3 --version || true
+
+          echo "=== Build tools ==="
+          for tool in git curl gcc g++ make pkg-config cmake ninja
+          do
+              command -v "$tool" || true
+          done
+
+          echo "=== Environment isolation ==="
+          for var in CONDA_PREFIX CONDA_DEFAULT_ENV VIRTUAL_ENV \
+              PYTHONPATH PYTHONHOME LD_LIBRARY_PATH CUDA_HOME
+          do
+              printf '%s=%s\n' "$var" "${!var:-<unset>}"
+          done
+
+          echo "=== Filesystems ==="
+          df -hT
+          findmnt -T "$RUNNER_TEMP"
+
+          echo "=== Network connectivity ==="
+          for url in \
+              https://github.com \
+              https://pypi.org \
+              https://files.pythonhosted.org \
+              https://astral.sh
+          do
+              curl -ILsS \
+                  --connect-timeout 10 \
+                  --max-time 20 \
+                  -o /dev/null \
+                  -w "%{http_code} $url\n" \
+                  "$url" || true
+          done
+
       - name: Inspect runner
         shell: bash
         run: |
