@@ -40,13 +40,51 @@ jobs:
 
     steps:
       - name: Inspect runner
+        shell: bash
         run: |
+          echo "=== User ==="
           whoami
+          id
+          echo "HOME=$HOME"
+
+          echo "=== System ==="
           uname -m
-          /usr/local/bin/uv --version
-          /usr/local/bin/uv python find "$PYTHON_VERSION"
+          cat /etc/os-release
+
+          echo "=== PATH ==="
+          echo "$PATH"
+
+          echo "=== uv ==="
+          command -v uv || true
+          type -a uv || true
+
+          for path in \
+              /usr/local/bin/uv \
+              /usr/bin/uv \
+              "$HOME/.local/bin/uv"
+          do
+              if [[ -e "$path" ]]; then
+                  ls -l "$path"
+                  "$path" --version
+              fi
+          done
+
+          echo "=== Managed Python ==="
+          ls -ld /opt/ci /opt/ci/python 2>/dev/null || true
+
+          echo "=== GPU ==="
           nvidia-smi
-          df -h "$RUNNER_TEMP"
+
+          echo "=== Disk space ==="
+          df -h "$HOME" "$RUNNER_TEMP"
+            - name: Inspect runner
+              run: |
+                whoami
+                uname -m
+                /usr/local/bin/uv --version
+                /usr/local/bin/uv python find "$PYTHON_VERSION"
+                nvidia-smi
+                df -h "$RUNNER_TEMP"
 
       - name: Checkout
         uses: actions/checkout@v6

@@ -1,9 +1,6 @@
 name: Test self-hosted runner
 
 on:
-  push:
-    branches:
-      - test_self_hosted_runner
   workflow_dispatch:
 
 # Only one run at a time on the single GPU runner; newer pushes replace queued ones
