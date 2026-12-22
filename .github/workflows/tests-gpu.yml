@@ -2,7 +2,10 @@
 name: GPU tests
 
 on:
-  workflow_dispatch:
+  push:
+    branches:
+      - test_self_hosted_runner
+    workflow_dispatch:
 
 permissions:
   contents: read
