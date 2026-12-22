@@ -81,7 +81,7 @@ class JaxJitCoeff(Coefficient):
             )
 
             def f(t, **kwargs):
-                return self._caller(t, **kwargs) * self._caller(t, **kwargs)
+                return self._caller(t, **kwargs) * other._caller(t, **kwargs)
 
             return JaxJitCoeff(
                 jit(f, static_argnames=merge_static),
@@ -224,7 +224,7 @@ class JaxQobjEvo:
         return jnp.array(list_coeffs, dtype=np.complex128)
 
     def __call__(self, t, _args=None, **kwargs):
-        if args is not None:
+        if _args is not None:
             kwargs.update(_args)
         if kwargs:
             caller = self.arguments(kwargs)
