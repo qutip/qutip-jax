@@ -1,0 +1,125 @@
+
+name: GPU tests
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qutip-jax-gpu
+  cancel-in-progress: false
+
+jobs:
+  gpu-tests:
+    if: github.ref == 'refs/heads/test_self_hosted_runner'
+    name: JAX / CUDA 13 / Python 3.12
+    runs-on: [self-hosted, linux, arm64, gpu]
+    timeout-minutes: 30
+
+    env:
+      UV_PYTHON_INSTALL_DIR: /opt/ci/python
+      UV_PYTHON_DOWNLOADS: never
+      UV_PYTHON_PREFERENCE: only-managed
+      UV_LINK_MODE: copy
+      PYTHONNOUSERSITE: "1"
+
+      PYTHON_VERSION: "3.12.13"
+      JAX_VERSION: "0.12.1"
+
+      JAX_PLATFORMS: cuda
+      XLA_PYTHON_CLIENT_PREALLOCATE: "false"
+
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+
+    steps:
+      - name: Inspect runner
+        run: |
+          whoami
+          uname -m
+          /usr/local/bin/uv --version
+          /usr/local/bin/uv python find "$PYTHON_VERSION"
+          nvidia-smi
+          df -h "$RUNNER_TEMP"
+
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Create environment
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          JOB_DIR=$(mktemp -d "$RUNNER_TEMP/qutip-jax.XXXXXX")
+          echo "JOB_DIR=$JOB_DIR" >> "$GITHUB_ENV"
+
+          mkdir -p "$JOB_DIR/tmp"
+
+          /usr/local/bin/uv venv \
+              --python "$PYTHON_VERSION" \
+              "$JOB_DIR/venv"
+
+          echo "JOB_PYTHON=$JOB_DIR/venv/bin/python" >> "$GITHUB_ENV"
+          echo "TMPDIR=$JOB_DIR/tmp" >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        run: |
+          /usr/local/bin/uv pip install \
+              --python "$JOB_PYTHON" \
+              ".[tests]" \
+              "jax[cuda13]==$JAX_VERSION"
+
+          /usr/local/bin/uv pip check \
+              --python "$JOB_PYTHON"
+
+      - name: Validate GPU backend
+        run: |
+          "$JOB_PYTHON" - <<'PY'
+          import jax
+          import jax.numpy as jnp
+          import qutip
+          import qutip_jax
+
+          print("QuTiP:", qutip.__version__)
+          print("JAX:", jax.__version__)
+          print("Devices:", jax.devices())
+
+          assert jax.default_backend() == "gpu"
+          assert jax.config.jax_enable_x64
+
+          x = jnp.ones(4, dtype=jnp.float64)
+          x.block_until_ready()
+
+          assert x.device.platform == "gpu"
+          PY
+
+      - name: Run GPU tests
+        run: |
+          "$JOB_PYTHON" -m pytest \
+              tests/test_binops.py \
+              -v -rs --durations=20 \
+              -o "cache_dir=$JOB_DIR/pytest-cache"
+
+      - name: Inspect GPU after testing
+        if: always()
+        run: nvidia-smi
+
+      - name: Clean up environment
+        if: always()
+        shell: bash
+        run: |
+          if [[ -z "${JOB_DIR:-}" ]]; then
+              exit 0
+          fi
+
+          if [[ "$JOB_DIR" == "$RUNNER_TEMP"/qutip-jax.* ]]; then
+              rm -rf -- "$JOB_DIR"
+          else
+              echo "Unexpected job directory: $JOB_DIR" >&2
+              exit 1
+          fi
