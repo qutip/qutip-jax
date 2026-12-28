@@ -1,5 +1,4 @@
 import jax.numpy as jnp
-import jax.scipy.linalg as linalg
 from .jaxarray import JaxArray
 import qutip
 from jax import jit
@@ -53,10 +52,9 @@ def trace_jaxarray(matrix):
     if matrix._jxa.shape[0] == 1 or matrix._jxa.shape[1] == 1:
         return jnp.linalg.norm(matrix._jxa)
     else:
-        out = matrix._jxa @ matrix._jxa.T.conj()
-        out = linalg.sqrtm(out)
-        out = jnp.trace(out)
-        return out
+        # The trace norm is the sum of the singular values. Unlike ``sqrtm``,
+        # ``svd`` can be differentiated by JAX.
+        return jnp.sum(jnp.linalg.svd(matrix._jxa, compute_uv=False))
 
 
 def one_jaxarray(matrix):
